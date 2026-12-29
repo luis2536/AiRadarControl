@@ -1,0 +1,16 @@
+[package]
+name = "atc_tracking"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+adsb_deku = { workspace = true }
+chrono = { workspace = true }
+hex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+uas_telemetry = { path = "../uas_telemetry" }
+uuid = { workspace = true }

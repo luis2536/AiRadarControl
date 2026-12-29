@@ -1,0 +1,22 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "aegis_atc_bridge"
+version = "0.1.0"
+description = "Hybrid Rust + Python Local-First ATC, CAMO, RAG RAV, and UAS Vision bridge"
+requires-python = ">=3.10"
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+[tool.maturin]
+manifest-path = "crates/py_bridge/Cargo.toml"
+features = ["extension-module"]
+python-source = "python"
+module-name = "aegis_atc_bridge"

@@ -1,0 +1,53 @@
+name: AegisATC-Core CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-and-python-hybrid:
+    name: Rustfmt, Clippy, Workspace Tests & Maturin PyO3 Wheel
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy with strict warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run Rust workspace unit tests
+        run: cargo test --workspace
+
+      - name: Build hybrid Python wheel with maturin
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          args: --release --out dist --find-interpreter
+
+      - name: Install built wheel and verify Python bridge
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install dist/*.whl
+          python -c "import aegis_atc_bridge; print('Tracks:', len(aegis_atc_bridge.replay_maiquetia_tracks_json()))"
+          PYTHONPATH=python python -m unittest discover -s python/tests -v

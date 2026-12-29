@@ -1,0 +1,6 @@
+{
+  "name": "AegisATC",
+  "description": "Plataforma Local-First de soporte ATC (4D-TFM, STCA+, DCL/CPDLC, CWP-X), CAMO Predictivo, Copiloto RAG RAV, Inspección UAS y AI Vault para aviación venezolana.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

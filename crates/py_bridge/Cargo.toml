@@ -1,0 +1,23 @@
+[package]
+name = "py_bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "aegis_atc_bridge"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+ai_vault = { path = "../ai_vault" }
+atc_tracking = { path = "../atc_tracking" }
+camo_predictor = { path = "../camo_predictor" }
+pyo3 = { workspace = true }
+rag_copilot = { path = "../rag_copilot" }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+uas_telemetry = { path = "../uas_telemetry" }

@@ -1,0 +1,12 @@
+[package]
+name = "rag_copilot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ai_vault = { path = "../ai_vault" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }

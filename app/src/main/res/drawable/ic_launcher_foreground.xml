@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer tactical shield ring within 66dp safe zone (21..87) -->
+    <path
+        android:fillColor="#00E5FF"
+        android:fillAlpha="0.22"
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z" />
+    <path
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.4"
+        android:fillColor="#00000000"
+        android:pathData="M54,26 A28,28 0 1,1 53.99,26 Z" />
+    <path
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="1.6"
+        android:strokeAlpha="0.65"
+        android:fillColor="#00000000"
+        android:pathData="M54,35 A19,19 0 1,1 53.99,35 Z" />
+    <!-- Delta Aircraft / Aegis Shield Center Silhouette -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M54,31 L71,69 L54,61 L37,69 Z" />
+    <!-- Center fuselage core accent -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M54,38 L61,60 L54,57 L47,60 Z" />
+</vector>
