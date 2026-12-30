@@ -81,7 +81,7 @@ impl SysOrchestrator {
         let preview = format!("{program} {}", args.join(" "));
 
         if dry_run {
-            info!(task = ?task, preview = %preview, "Dry-run orchestrator task validated");
+            info!(task = ?task, "Dry-run task validated");
             return Ok(TaskExecutionResult {
                 task,
                 dry_run: true,
@@ -94,7 +94,7 @@ impl SysOrchestrator {
         }
 
         let mut cmd = Command::new(program);
-        cmd.args(&args);
+        cmd.args(args);
         let fut = cmd.output();
         match timeout(Duration::from_millis(self.timeout_ms), fut).await {
             Ok(Ok(output)) => {
@@ -110,28 +110,19 @@ impl SysOrchestrator {
                 })
             }
             Ok(Err(err)) => {
-                warn!(task = ?task, error = %err, "Allowlisted binary unavailable in lab environment");
+                warn!(task = ?task, error = %err, "Binary unavailable");
                 Err(OrchestratorError::Process(err.to_string()))
             }
             Err(_) => Err(OrchestratorError::Timeout(self.timeout_ms)),
         }
     }
 
-    fn resolve_allowlisted_command(task: SystemTask) -> (&'static str, Vec<&'static str>) {
+    fn resolve_allowlisted_command(task: SystemTask) -> (&'static str, &'static [&'static str]) {
         match task {
-            SystemTask::CheckLocalServices => (
-                "python3",
-                vec!["-c", "import sys; print('AegisATC-PyRuntime OK', sys.version.split()[0])"],
-            ),
-            SystemTask::ReindexRavCorpus => (
-                "python3",
-                vec!["-m", "rag_engine.indexer", "--check"],
-            ),
-            SystemTask::ExportTelemetryBundle => (
-                "python3",
-                vec!["-c", "print('telemetry_bundle_ready=true')"],
-            ),
-            SystemTask::ProbeOverlayNetwork => ("tailscale", vec!["status", "--json"]),
+            SystemTask::CheckLocalServices => ("python3", &["-c", "print('AegisATC OK')"]),
+            SystemTask::ReindexRavCorpus => ("python3", &["-m", "rag_engine.indexer", "--check"]),
+            SystemTask::ExportTelemetryBundle => ("python3", &["-c", "print('bundle_ready=true')"]),
+            SystemTask::ProbeOverlayNetwork => ("tailscale", &["status", "--json"]),
         }
     }
 }

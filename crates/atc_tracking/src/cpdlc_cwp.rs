@@ -52,7 +52,7 @@ impl CpdlcLog {
             acknowledged: false,
             timestamp: Utc::now(),
         };
-        info!(callsign, msg_type = ?msg_type, "Logged CPDLC uplink clearance");
+        info!(callsign, "Logged CPDLC uplink");
         self.entries.push(msg.clone());
         msg
     }
@@ -99,7 +99,12 @@ pub struct CwpControllerState {
 }
 
 impl CwpControllerState {
-    pub fn compute(cwp_id: &str, active_sector: SectorId, active_tracks: usize, assistant: bool) -> Self {
+    pub fn compute(
+        cwp_id: &str,
+        active_sector: SectorId,
+        active_tracks: usize,
+        assistant: bool,
+    ) -> Self {
         let raw_wlc = active_tracks as f32 * if assistant { 5.5 } else { 8.0 };
         let workload_index_pct = raw_wlc.clamp(0.0, 100.0).round() as u8;
         let contingency_role = if workload_index_pct >= 85 {

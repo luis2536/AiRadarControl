@@ -116,7 +116,8 @@ pub fn decode_mav_message(
 pub fn connect_mavlink_endpoint(
     addr: &str,
 ) -> Result<Box<dyn mavlink::MavConnection<ardupilotmega::MavMessage> + Send + Sync>, UasError> {
-    mavlink::connect::<ardupilotmega::MavMessage>(addr).map_err(|e| UasError::Mavlink(e.to_string()))
+    mavlink::connect::<ardupilotmega::MavMessage>(addr)
+        .map_err(|e| UasError::Mavlink(e.to_string()))
 }
 
 pub fn default_venezuela_geofences() -> Vec<GeofenceCylinder> {
@@ -166,13 +167,13 @@ pub fn validate_mission(
     for wp in waypoints {
         for fence in fences {
             let dist_nm = haversine_nm(wp.lat_deg, wp.lon_deg, fence.center_lat, fence.center_lon);
-            if fence.prohibited && dist_nm <= fence.radius_nm {
+            let in_zone = dist_nm <= fence.radius_nm;
+            if fence.prohibited && in_zone {
                 violations.push(format!(
                     "WP#{} invade zona prohibida '{}' (dist={:.2} NM <= {:.1} NM).",
                     wp.seq, fence.name, dist_nm, fence.radius_nm
                 ));
-            } else if !fence.prohibited && dist_nm <= fence.radius_nm && wp.alt_agl_m > fence.max_agl_m
-            {
+            } else if !fence.prohibited && in_zone && wp.alt_agl_m > fence.max_agl_m {
                 violations.push(format!(
                     "WP#{} excede techo '{}' ({:.1}m > {:.1}m).",
                     wp.seq, fence.name, wp.alt_agl_m, fence.max_agl_m
@@ -183,9 +184,9 @@ pub fn validate_mission(
 
     let approved = violations.is_empty();
     if approved {
-        info!(count = waypoints.len(), "UAS mission passed RAV-107 geofence validation");
+        info!(count = waypoints.len(), "UAS mission approved");
     } else {
-        warn!(count = violations.len(), "UAS mission rejected by geofence validator");
+        warn!(count = violations.len(), "UAS mission rejected");
     }
 
     MissionValidationReport {

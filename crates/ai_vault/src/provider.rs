@@ -86,13 +86,17 @@ impl UnifiedAiRouter {
                     .to_string(),
             );
         };
-        let url = format!("{}/models", config.endpoint_url.trim_end_matches('/'));
+        let base = config.endpoint_url.trim_end_matches('/');
+        let url = format!("{base}/models");
         match self.client.get(&url).bearer_auth(key.expose()).send().await {
-            Ok(resp) if resp.status().is_success() => (
-                true,
-                ProviderMode::LiveEndpoint,
-                format!("Conexión verificada con endpoint {}", config.endpoint_url),
-            ),
+            Ok(resp) if resp.status().is_success() => {
+                let ep = &config.endpoint_url;
+                (
+                    true,
+                    ProviderMode::LiveEndpoint,
+                    format!("Endpoint verificado: {ep}"),
+                )
+            }
             Ok(resp) => (
                 false,
                 ProviderMode::OfflineHeuristic,
@@ -111,21 +115,24 @@ impl UnifiedAiRouter {
 
     fn heuristic_complete(&self, req: &AiCompletionRequest) -> AiCompletionResponse {
         let lower = req.user_prompt.to_lowercase();
-        let text = if lower.contains("rav") || lower.contains("dron") || lower.contains("uas") {
+        let reply: String = if lower.contains("rav")
+            || lower.contains("dron")
+            || lower.contains("uas")
+        {
             "Modo Offline RAV: Toda operación UAS sobre FIR Maiquetía requiere cumplimiento RAV 107 (techo 400 ft AGL fuera de CTR, autorización INAC en zonas controladas SVMI 5 NM y enlace C2/RTH verificado).".to_string()
         } else if lower.contains("stca") || lower.contains("conflicto") || lower.contains("svmi") {
             "Modo Offline ATC/STCA+: Verifique separación mínima radar (5 NM lateral / 1000 ft vertical) y MVA sobre Cordillera de la Costa (Ávila) antes de emitir vectorización de escape.".to_string()
-        } else if lower.contains("camo") || lower.contains("mantenimiento") || lower.contains("ciclo")
+        } else if lower.contains("camo")
+            || lower.contains("mantenimiento")
+            || lower.contains("ciclo")
         {
             "Modo Offline CAMO: Priorice inspección no destructiva (NDT) en componentes con RUL < 10% o > 85% de vida límite TBO conforme a RAV 43/145.".to_string()
         } else {
-            format!(
-                "Modo Offline Heurístico AegisATC: Consulta procesada localmente sobre '{}'.",
-                req.user_prompt.chars().take(120).collect::<String>()
-            )
+            let preview: String = req.user_prompt.chars().take(120).collect();
+            format!("Offline AegisATC: '{preview}'.")
         };
         AiCompletionResponse {
-            text,
+            text: reply,
             mode: ProviderMode::OfflineHeuristic,
             model: "aegis-heuristic-local-v1".to_string(),
         }
@@ -147,6 +154,33 @@ impl UnifiedAiRouter {
             }
         }
         vec
+    }
+
+    async fn try_remote_embed(
+        &self,
+        key: &crate::vault::SecretKey,
+        cfg: &crate::vault::VaultConfig,
+        text: &str,
+    ) -> Option<Vec<f32>> {
+        let base = cfg.endpoint_url.trim_end_matches('/');
+        let url = format!("{base}/embeddings");
+        let payload = OpenAiEmbedPayload {
+            model: &cfg.embedding_model,
+            input: text,
+        };
+        let resp = self
+            .client
+            .post(&url)
+            .bearer_auth(key.expose())
+            .json(&payload)
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let parsed = resp.json::<OpenAiEmbedResponse>().await.ok()?;
+        parsed.data.into_iter().next().map(|item| item.embedding)
     }
 }
 
@@ -199,7 +233,8 @@ impl IntelligenceProvider for UnifiedAiRouter {
     async fn complete(&self, req: AiCompletionRequest) -> Result<AiCompletionResponse, VaultError> {
         let config = self.vault.config();
         if let Some((key, active_cfg)) = self.vault.active_credentials() {
-            let url = format!("{}/chat/completions", active_cfg.endpoint_url.trim_end_matches('/'));
+            let base = active_cfg.endpoint_url.trim_end_matches('/');
+            let url = format!("{base}/chat/completions");
             let payload = OpenAiChatPayload {
                 model: &active_cfg.model,
                 max_tokens: req.max_tokens.max(64),
@@ -223,22 +258,21 @@ impl IntelligenceProvider for UnifiedAiRouter {
                 .await
             {
                 Ok(resp) if resp.status().is_success() => {
-                    if let Ok(parsed) = resp.json::<OpenAiChatResponse>().await {
-                        if let Some(first) = parsed.choices.into_iter().next() {
-                            info!("AI completion served via LiveEndpoint");
-                            return Ok(AiCompletionResponse {
-                                text: first.message.content,
-                                mode: ProviderMode::LiveEndpoint,
-                                model: active_cfg.model,
-                            });
-                        }
+                    let parsed = resp.json::<OpenAiChatResponse>().await.ok();
+                    if let Some(first) = parsed.and_then(|p| p.choices.into_iter().next()) {
+                        info!("AI completion served via LiveEndpoint");
+                        return Ok(AiCompletionResponse {
+                            text: first.message.content,
+                            mode: ProviderMode::LiveEndpoint,
+                            model: active_cfg.model,
+                        });
                     }
                 }
                 Ok(resp) => {
-                    warn!("AI endpoint returned HTTP {}, engaging fallback", resp.status());
+                    warn!(status = %resp.status(), "AI endpoint fallback");
                 }
                 Err(err) => {
-                    warn!("AI endpoint unreachable ({}), engaging fallback", err);
+                    warn!(error = %err, "AI endpoint unreachable");
                 }
             }
         }
@@ -246,37 +280,17 @@ impl IntelligenceProvider for UnifiedAiRouter {
         if config.allow_offline_fallback {
             Ok(self.heuristic_complete(&req))
         } else {
-            Err(VaultError::Provider(
-                "No active API key and offline fallback disabled".to_string(),
-            ))
+            Err(VaultError::Provider("Missing active API key".to_string()))
         }
     }
 
     async fn embed(&self, text: &str) -> Result<EmbeddingResponse, VaultError> {
         if let Some((key, active_cfg)) = self.vault.active_credentials() {
-            let url = format!("{}/embeddings", active_cfg.endpoint_url.trim_end_matches('/'));
-            let payload = OpenAiEmbedPayload {
-                model: &active_cfg.embedding_model,
-                input: text,
-            };
-            if let Ok(resp) = self
-                .client
-                .post(&url)
-                .bearer_auth(key.expose())
-                .json(&payload)
-                .send()
-                .await
-            {
-                if resp.status().is_success() {
-                    if let Ok(parsed) = resp.json::<OpenAiEmbedResponse>().await {
-                        if let Some(item) = parsed.data.into_iter().next() {
-                            return Ok(EmbeddingResponse {
-                                vector: item.embedding,
-                                mode: ProviderMode::LiveEndpoint,
-                            });
-                        }
-                    }
-                }
+            if let Some(vector) = self.try_remote_embed(&key, &active_cfg, text).await {
+                return Ok(EmbeddingResponse {
+                    vector,
+                    mode: ProviderMode::LiveEndpoint,
+                });
             }
         }
 
@@ -300,9 +314,12 @@ impl IntelligenceProvider for UnifiedAiRouter {
             "NOMINAL"
         };
 
+        let comp = &req.component;
+        let edge = req.edge_density;
+        let contrast = req.contrast_score;
+        let luma = req.mean_luma;
         let prompt = format!(
-            "Inspección estructural UAS en componente '{}': edge_density={:.2}, contrast={:.2}, luma={:.2}, severidad={}. Genera dictamen técnico breve.",
-            req.component, req.edge_density, req.contrast_score, req.mean_luma, severity
+            "UAS '{comp}': edge={edge:.2}, contrast={contrast:.2}, luma={luma:.2}, sev={severity}."
         );
         let completion = self
             .complete(AiCompletionRequest {

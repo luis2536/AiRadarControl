@@ -2,7 +2,9 @@ use crate::adsb::AdsbObservation;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use uas_telemetry::{haversine_nm, UasTelemetryFrame};
+use uas_telemetry::UasTelemetryFrame;
+
+use uas_telemetry::haversine_nm;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -58,20 +60,24 @@ impl TrackFusionEngine {
             };
             let id = obs.icao24.clone();
             let blended = match self.tracks.get(&id) {
-                Some(prev) => FusedTrack {
-                    track_id: id.clone(),
-                    label: obs.callsign.clone(),
-                    class,
-                    lat_deg: prev.lat_deg + self.alpha * (obs.lat_deg - prev.lat_deg),
-                    lon_deg: prev.lon_deg + self.alpha * (obs.lon_deg - prev.lon_deg),
-                    altitude_ft: prev.altitude_ft + self.alpha * (obs.baro_alt_ft - prev.altitude_ft),
-                    ground_speed_kt: obs.ground_speed_kt,
-                    heading_deg: obs.track_deg,
-                    vertical_rate_fpm: obs.vertical_rate_fpm,
-                    status_tag: format!("ADS-B SQ:{}", obs.squawk),
-                    nearest_manned_nm: None,
-                    updated_at: obs.observed_at,
-                },
+                Some(prev) => {
+                    let d_alt = obs.baro_alt_ft - prev.altitude_ft;
+                    let alt_ft = prev.altitude_ft + self.alpha * d_alt;
+                    FusedTrack {
+                        track_id: id.clone(),
+                        label: obs.callsign.clone(),
+                        class,
+                        lat_deg: prev.lat_deg + self.alpha * (obs.lat_deg - prev.lat_deg),
+                        lon_deg: prev.lon_deg + self.alpha * (obs.lon_deg - prev.lon_deg),
+                        altitude_ft: alt_ft,
+                        ground_speed_kt: obs.ground_speed_kt,
+                        heading_deg: obs.track_deg,
+                        vertical_rate_fpm: obs.vertical_rate_fpm,
+                        status_tag: format!("ADS-B SQ:{}", obs.squawk),
+                        nearest_manned_nm: None,
+                        updated_at: obs.observed_at,
+                    }
+                }
                 None => FusedTrack {
                     track_id: id.clone(),
                     label: obs.callsign.clone(),
@@ -151,7 +157,7 @@ impl TrackFusionEngine {
         let manned: Vec<(f64, f64)> = self
             .tracks
             .values()
-            .filter(|t| matches!(t.class, TrackClass::CooperativeAdsb | TrackClass::EmergencySquawk))
+            .filter(|t| is_manned(t.class))
             .map(|t| (t.lat_deg, t.lon_deg))
             .collect();
 
@@ -167,6 +173,13 @@ impl TrackFusionEngine {
                 track.nearest_manned_nm = min_nm.map(|d| (d * 100.0).round() / 100.0);
             }
         }
+    }
+}
+
+fn is_manned(class: TrackClass) -> bool {
+    match class {
+        TrackClass::CooperativeAdsb | TrackClass::EmergencySquawk => true,
+        TrackClass::NonCooperativeUas | TrackClass::UnidentifiedTarget => false,
     }
 }
 

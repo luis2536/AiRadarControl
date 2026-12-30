@@ -88,27 +88,25 @@ pub fn parse_metar(raw_metar: &str) -> MetarReport {
             if let Ok(vis) = tok.parse::<u32>() {
                 visibility_m = vis;
             }
-        } else if let Some(rest) = tok.strip_prefix('Q') {
-            if rest.len() == 4 {
-                if let Ok(q) = rest.parse::<u16>() {
-                    qnh_hpa = q;
-                }
-            }
-        } else if tok.contains('/') && tok.len() <= 7 {
-            let parts: Vec<&str> = tok.split('/').collect();
-            if parts.len() == 2 {
-                if let (Ok(t), Ok(d)) = (
-                    parts[0].replace('M', "-").parse::<i16>(),
-                    parts[1].replace('M', "-").parse::<i16>(),
-                ) {
-                    temp_c = t;
-                    dewpoint_c = d;
-                }
+        } else if let Some(q) = tok
+            .strip_prefix('Q')
+            .filter(|r| r.len() == 4)
+            .and_then(|r| r.parse::<u16>().ok())
+        {
+            qnh_hpa = q;
+        } else if let Some((t_raw, d_raw)) = tok.split_once('/').filter(|_| tok.len() <= 7) {
+            if let (Ok(t), Ok(d)) = (
+                t_raw.replace('M', "-").parse::<i16>(),
+                d_raw.replace('M', "-").parse::<i16>(),
+            ) {
+                temp_c = t;
+                dewpoint_c = d;
             }
         }
     }
 
-    let ifr_conditions = visibility_m < 5000 || raw_metar.contains("OVC00") || raw_metar.contains("TSRA");
+    let low_ceil = raw_metar.contains("OVC00") || raw_metar.contains("TSRA");
+    let ifr_conditions = visibility_m < 5000 || low_ceil;
     MetarReport {
         station,
         raw: raw_metar.trim().to_string(),
@@ -170,16 +168,13 @@ pub fn evaluate_sector_tfm(
     } else {
         0
     };
+    let qnh = metar.qnh_hpa;
     let advisory_text = if rerouting_recommended {
         format!(
-            "Saturación {}% en {} (QNH {} hPa). Activar Rerouting TFM vía aerovía alterna UG431 y CTOT +{} min.",
-            saturation_pct, sector_name, metar.qnh_hpa, ctot_slot_delay_min
+            "Saturación {saturation_pct}% en {sector_name} (QNH {qnh} hPa). Rerouting UG431 CTOT +{ctot_slot_delay_min} min."
         )
     } else {
-        format!(
-            "Flujo TFM nominal ({}% ocupación) en {}. CDO autorizado.",
-            saturation_pct, sector_name
-        )
+        format!("TFM nominal ({saturation_pct}% en {sector_name}). CDO OK.")
     };
 
     SectorTfmAdvisory {
@@ -197,10 +192,8 @@ pub fn evaluate_stca_conflicts(tracks: &[FusedTrack], lookahead_sec: f64) -> Vec
     let horizon = lookahead_sec.clamp(30.0, 300.0);
     let mut alerts = Vec::new();
 
-    for i in 0..tracks.len() {
-        for j in (i + 1)..tracks.len() {
-            let a = &tracks[i];
-            let b = &tracks[j];
+    for (i, a) in tracks.iter().enumerate() {
+        for b in tracks.iter().skip(i + 1) {
             if let Some(alert) = pair_conflict(a, b, horizon) {
                 alerts.push(alert);
             }
@@ -231,13 +224,11 @@ fn pair_conflict(a: &FusedTrack, b: &FusedTrack, horizon_sec: f64) -> Option<Con
         }
     }
 
-    let is_uas_pair = matches!(
-        a.class,
-        TrackClass::NonCooperativeUas | TrackClass::UnidentifiedTarget
-    ) || matches!(
-        b.class,
-        TrackClass::NonCooperativeUas | TrackClass::UnidentifiedTarget
-    );
+    let is_uas_class = |c: TrackClass| match c {
+        TrackClass::NonCooperativeUas | TrackClass::UnidentifiedTarget => true,
+        TrackClass::CooperativeAdsb | TrackClass::EmergencySquawk => false,
+    };
+    let is_uas_pair = is_uas_class(a.class) || is_uas_class(b.class);
     let lateral_threshold = if is_uas_pair { 2.5 } else { 5.0 };
 
     if min_nm > lateral_threshold || min_v_ft > 1000.0 {
@@ -268,6 +259,9 @@ fn pair_conflict(a: &FusedTrack, b: &FusedTrack, horizon_sec: f64) -> Option<Con
     };
     let suggested_altitude_ft = ((primary.altitude_ft.round() as i32) + 1000).max(mva_floor_ft);
 
+    let (tgt, hdg, alt) = (&primary.label, suggested_heading_deg, suggested_altitude_ft);
+    let rationale = format!("Vector {tgt} HDG {hdg:03} ALT {alt}");
+
     Some(ConflictAlert {
         track_a: a.label.clone(),
         track_b: b.label.clone(),
@@ -280,10 +274,7 @@ fn pair_conflict(a: &FusedTrack, b: &FusedTrack, horizon_sec: f64) -> Option<Con
             suggested_heading_deg,
             suggested_altitude_ft,
             mva_floor_ft,
-            rationale: format!(
-                "Vectorizar {} rumbo {:03}° / {} ft (MVA sector: {} ft MSL).",
-                primary.label, suggested_heading_deg, suggested_altitude_ft, mva_floor_ft
-            ),
+            rationale,
         },
     })
 }

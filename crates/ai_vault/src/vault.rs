@@ -1,5 +1,6 @@
-use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
+
+use aes_gcm::aead::{Aead, KeyInit};
 use chrono::{DateTime, Utc};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
@@ -50,7 +51,7 @@ impl SecretKey {
             return "***".to_string();
         }
         let head: String = chars.iter().take(4).collect();
-        let tail: String = chars.iter().rev().take(2).collect::<Vec<_>>().into_iter().rev().collect();
+        let tail: String = chars[chars.len() - 2..].iter().collect();
         format!("{head}••••{tail}")
     }
 }
@@ -174,7 +175,7 @@ impl KeyVault {
                 self.persist_locked(path, &guard)?;
             }
         }
-        info!("AI Vault API key registered/rotated (secret redacted)");
+        info!("AI Vault API key updated (redacted)");
         Ok(self.status())
     }
 
@@ -182,11 +183,9 @@ impl KeyVault {
         let mut guard = self.state.write().map_err(|_| VaultError::Crypto)?;
         guard.key = None;
         guard.updated_at = Some(Utc::now());
-        if let Some(ref path) = self.storage_path {
-            if path.exists() {
-                if let Err(err) = fs::remove_file(path) {
-                    warn!("Unable to remove vault file cleanly: {}", err);
-                }
+        if let Some(path) = self.storage_path.as_ref().filter(|p| p.exists()) {
+            if let Err(err) = fs::remove_file(path) {
+                warn!(error = %err, "Unable to remove vault file");
             }
         }
         Ok(self.status_from_guard(&guard))
@@ -213,10 +212,7 @@ impl KeyVault {
     }
 
     pub fn config(&self) -> VaultConfig {
-        self.state
-            .read()
-            .map(|g| g.config.clone())
-            .unwrap_or_default()
+        self.state.read().map(|g| g.config.clone()).unwrap_or_default()
     }
 
     fn status_from_guard(&self, guard: &VaultState) -> VaultStatus {
@@ -305,7 +301,8 @@ mod tests {
 
     #[test]
     fn encrypted_disk_roundtrip_works() {
-        let tmp = std::env::temp_dir().join(format!("aegis_vault_test_{}.json", std::process::id()));
+        let pid = std::process::id();
+        let tmp = std::env::temp_dir().join(format!("aegis_vault_test_{pid}.json"));
         let vault = KeyVault::open(&tmp, VaultConfig::default()).expect("open vault");
         let status = vault
             .register_key("sk-aegis-998877665544", None, None)

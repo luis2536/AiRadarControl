@@ -1,5 +1,7 @@
 use chrono::{DateTime, Utc};
-use rusqlite::{params, Connection};
+use rusqlite::Connection;
+
+use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use thiserror::Error;
@@ -186,7 +188,7 @@ impl CamoStore {
                 now
             ],
         )?;
-        info!(component_id, delta_hours, delta_cycles, "Logged CAMO flight usage");
+        info!(component_id, "Logged CAMO flight usage");
         self.get_component(component_id)
     }
 
@@ -252,9 +254,7 @@ impl CamoStore {
 
 pub fn predict_failure(record: &ComponentRecord) -> FailurePrediction {
     let raw_rem_hours = (record.tbo_hours_limit - record.hours_accumulated).max(0.0);
-    let rem_cycles = record
-        .tbo_cycles_limit
-        .saturating_sub(record.cycles_accumulated);
+    let rem_cycles = record.tbo_cycles_limit.saturating_sub(record.cycles_accumulated);
 
     let hour_ratio = if record.tbo_hours_limit > 0.0 {
         record.hours_accumulated / record.tbo_hours_limit
@@ -278,11 +278,12 @@ pub fn predict_failure(record: &ComponentRecord) -> FailurePrediction {
 
     // Weibull-inspired hazard score over next 50 flight hours.
     let beta = 2.6_f64;
-    let hazard = (wear_ratio.powf(beta) * 0.65 + vib_penalty * 0.25 + egt_penalty * 0.20).clamp(0.0, 1.0);
+    let raw_hazard = wear_ratio.powf(beta) * 0.65 + vib_penalty * 0.25 + egt_penalty * 0.20;
+    let hazard = raw_hazard.clamp(0.0, 1.0);
     let adjusted_rem_hours = (raw_rem_hours * (1.0 - vib_penalty * 0.18)).max(0.0);
 
-    let (severity, recommended_action) = if raw_rem_hours <= 0.0 || rem_cycles == 0 || hazard >= 0.88
-    {
+    let is_grounded = raw_rem_hours <= 0.0 || rem_cycles == 0 || hazard >= 0.88;
+    let (severity, recommended_action) = if is_grounded {
         (
             AlertSeverity::Grounded,
             format!(

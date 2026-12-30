@@ -1,5 +1,6 @@
-use adsb_deku::deku::DekuContainerRead;
 use adsb_deku::Frame;
+
+use adsb_deku::deku::DekuContainerRead;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -50,10 +51,10 @@ pub struct ModeSDecodeSummary {
 pub fn decode_mode_s_hex(raw_hex: &str) -> Result<ModeSDecodeSummary, AdsbError> {
     let cleaned: String = raw_hex.chars().filter(|c| !c.is_whitespace()).collect();
     let bytes = hex::decode(&cleaned)?;
-    let (_, frame) =
-        <Frame as DekuContainerRead>::from_bytes((&bytes, 0)).map_err(|e| AdsbError::ModeSDecode(e.to_string()))?;
+    let (_, frame) = <Frame as DekuContainerRead>::from_bytes((&bytes, 0))
+        .map_err(|e| AdsbError::ModeSDecode(e.to_string()))?;
     let decoded_text = frame.to_string();
-    info!(byte_len = bytes.len(), "Decoded Mode-S/ADS-B frame via adsb_deku");
+    info!(byte_len = bytes.len(), "Decoded Mode-S frame");
     Ok(ModeSDecodeSummary {
         raw_hex: cleaned,
         decoded_text,
@@ -76,11 +77,7 @@ pub fn parse_opensky_json(payload: &str) -> Result<Vec<AdsbObservation>, AdsbErr
             continue;
         }
         let icao24 = arr[0].as_str().unwrap_or("000000").trim().to_uppercase();
-        let callsign = arr[1]
-            .as_str()
-            .unwrap_or("N/A")
-            .trim()
-            .to_string();
+        let callsign = arr[1].as_str().unwrap_or("N/A").trim().to_string();
         let (Some(lon_deg), Some(lat_deg)) = (arr[5].as_f64(), arr[6].as_f64()) else {
             continue;
         };
@@ -141,13 +138,12 @@ pub fn parse_adsbx_v2_json(payload: &str) -> Result<Vec<AdsbObservation>, AdsbEr
             Some(Value::String(s)) if s.eq_ignore_ascii_case("ground") => 0.0,
             _ => 0.0,
         };
+        let raw_flight = ac.flight.unwrap_or_else(|| "N/A".to_string());
+        let callsign = raw_flight.trim().to_string();
+        let hex_id = ac.hex.unwrap_or_else(|| "000000".to_string());
         out.push(AdsbObservation {
-            icao24: ac.hex.unwrap_or_else(|| "000000".to_string()).to_uppercase(),
-            callsign: ac
-                .flight
-                .unwrap_or_else(|| "N/A".to_string())
-                .trim()
-                .to_string(),
+            icao24: hex_id.to_uppercase(),
+            callsign,
             lat_deg,
             lon_deg,
             baro_alt_ft: alt_ft,

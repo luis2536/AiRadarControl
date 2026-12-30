@@ -69,54 +69,54 @@ impl RavKnowledgeBase {
 
     pub fn with_venezuelan_rav_corpus() -> Self {
         let chunks = vec![
-            RegulationChunk {
-                doc_id: "RAV-107".to_string(),
-                section: "RAV 107.15 / Operaciones UAS".to_string(),
-                page: 14,
-                title: "Límites de Altitud y Zonas Controladas (CTR) para RPA/UAS".to_string(),
-                content: "Ninguna aeronave pilotada a distancia (RPA/UAS) podrá operar por encima de 400 pies AGL ni dentro de un radio de 5 millas náuticas de aeródromos controlados como Maiquetía (SVMI) o La Chinita (SVMC) sin autorización expresa de la Autoridad Aeronáutica (INAC) y coordinación ATC previa.".to_string(),
-                keywords: vec!["uas", "dron", "rpa", "400", "agl", "ctr", "svmi", "inac", "geofencing", "107"].into_iter().map(String::from).collect(),
-            },
-            RegulationChunk {
-                doc_id: "RAV-91".to_string(),
-                section: "RAV 91.113 / Derecho de Paso y Separación".to_string(),
-                page: 38,
-                title: "Prevención de Colisiones y Mínimas de Separación".to_string(),
-                content: "Toda aeronave no tripulada cederá el paso a aeronaves tripuladas. En espacio aéreo controlado del FIR Maiquetía, la separación radar estándar en ruta es de 5 NM horizontales o 1000 pies verticales (RVSM entre FL290 y FL410).".to_string(),
-                keywords: vec!["separacion", "stca", "conflicto", "5nm", "1000ft", "rvsm", "maiquetia", "91"].into_iter().map(String::from).collect(),
-            },
-            RegulationChunk {
-                doc_id: "RAV-43".to_string(),
-                section: "RAV 43.09 / Mantenimiento y CAMO".to_string(),
-                page: 21,
-                title: "Control de Horas, Ciclos y Directivas de Aeronavegabilidad (AD)".to_string(),
-                content: "El operador CAMO deberá mantener registro continuo e inalterable de horas de vuelo, ciclos de aterrizaje/presurización y cumplimiento de TBO/Directivas de Aeronavegabilidad antes de emitir el Certificado de Conformidad de Mantenimiento.".to_string(),
-                keywords: vec!["camo", "mantenimiento", "tbo", "horas", "ciclos", "43", "ad", "aeronavegabilidad"].into_iter().map(String::from).collect(),
-            },
-            RegulationChunk {
-                doc_id: "RAV-145".to_string(),
-                section: "RAV 145.35 / Inspección NDT y Visión".to_string(),
-                page: 47,
-                title: "Inspecciones Estructurales y Ensayos No Destructivos (NDT)".to_string(),
-                content: "Las inspecciones visuales asistidas por UAS de grietas en fuselaje, remaches y superficies de control deben documentar coordenadas de defecto, severidad y ser validadas por personal licenciado TMA/OMA RAV 145.".to_string(),
-                keywords: vec!["ndt", "grieta", "fuselaje", "inspeccion", "vision", "yolo", "145", "oma"].into_iter().map(String::from).collect(),
-            },
-            RegulationChunk {
-                doc_id: "OACI-ANEXO-11".to_string(),
-                section: "Doc 4444 / 4D-TFM y CPDLC".to_string(),
-                page: 112,
-                title: "Gestión de Flujo, Descenso Continuo (CDO) y Enlace CPDLC".to_string(),
-                content: "Los mensajes DCL/CPDLC (ACL, POS, route modification) reducen la saturación de frecuencia VHF. Las trayectorias 4D-TFM integran METAR/TAF para calcular CTOT y perfiles CDO libres de conflictos.".to_string(),
-                keywords: vec!["cpdlc", "dcl", "tfm", "cdo", "ctot", "metar", "taf", "vhf", "atc"].into_iter().map(String::from).collect(),
-            },
-            RegulationChunk {
-                doc_id: "AIP-VEN-SVMI".to_string(),
-                section: "AIP Venezuela AD 2-SVMI / MVA".to_string(),
-                page: 6,
-                title: "Altitudes Mínimas de Vectorización (MVA) Cordillera de la Costa / El Ávila".to_string(),
-                content: "Al sur de la pista 10/28 de SVMI se eleva el Macizo del Ávila (Pico Naiguatá 9072 ft MSL). Toda vectorización de escape STCA+ hacia el sector sur debe garantizar MVA mínima de 10500 ft MSL o desvío hacia el Mar Caribe (sector norte).".to_string(),
-                keywords: vec!["svmi", "maiquetia", "mva", "avila", "terreno", "escape", "vector", "topografia"].into_iter().map(String::from).collect(),
-            },
+            make_chunk(
+                "RAV-107",
+                "RAV 107.15 / Operaciones UAS",
+                14,
+                "Límites de Altitud y Zonas Controladas (CTR) para RPA/UAS",
+                "Ninguna aeronave pilotada a distancia (RPA/UAS) podrá operar por encima de 400 pies AGL ni dentro de un radio de 5 millas náuticas de aeródromos controlados como Maiquetía (SVMI) o La Chinita (SVMC) sin autorización expresa de la Autoridad Aeronáutica (INAC) y coordinación ATC previa.",
+                &["uas", "dron", "rpa", "400", "agl", "ctr", "svmi", "inac", "107"],
+            ),
+            make_chunk(
+                "RAV-91",
+                "RAV 91.113 / Derecho de Paso y Separación",
+                38,
+                "Prevención de Colisiones y Mínimas de Separación",
+                "Toda aeronave no tripulada cederá el paso a aeronaves tripuladas. En espacio aéreo controlado del FIR Maiquetía, la separación radar estándar en ruta es de 5 NM horizontales o 1000 pies verticales (RVSM entre FL290 y FL410).",
+                &["separacion", "stca", "conflicto", "5nm", "1000ft", "rvsm", "91"],
+            ),
+            make_chunk(
+                "RAV-43",
+                "RAV 43.09 / Mantenimiento y CAMO",
+                21,
+                "Control de Horas, Ciclos y Directivas de Aeronavegabilidad (AD)",
+                "El operador CAMO deberá mantener registro continuo e inalterable de horas de vuelo, ciclos de aterrizaje/presurización y cumplimiento de TBO/Directivas de Aeronavegabilidad antes de emitir el Certificado de Conformidad de Mantenimiento.",
+                &["camo", "mantenimiento", "tbo", "horas", "ciclos", "43", "ad"],
+            ),
+            make_chunk(
+                "RAV-145",
+                "RAV 145.35 / Inspección NDT y Visión",
+                47,
+                "Inspecciones Estructurales y Ensayos No Destructivos (NDT)",
+                "Las inspecciones visuales asistidas por UAS de grietas en fuselaje, remaches y superficies de control deben documentar coordenadas de defecto, severidad y ser validadas por personal licenciado TMA/OMA RAV 145.",
+                &["ndt", "grieta", "fuselaje", "inspeccion", "vision", "yolo", "145"],
+            ),
+            make_chunk(
+                "OACI-ANEXO-11",
+                "Doc 4444 / 4D-TFM y CPDLC",
+                112,
+                "Gestión de Flujo, Descenso Continuo (CDO) y Enlace CPDLC",
+                "Los mensajes DCL/CPDLC (ACL, POS, route modification) reducen la saturación de frecuencia VHF. Las trayectorias 4D-TFM integran METAR/TAF para calcular CTOT y perfiles CDO libres de conflictos.",
+                &["cpdlc", "dcl", "tfm", "cdo", "ctot", "metar", "taf", "atc"],
+            ),
+            make_chunk(
+                "AIP-VEN-SVMI",
+                "AIP Venezuela AD 2-SVMI / MVA",
+                6,
+                "Altitudes Mínimas de Vectorización (MVA) El Ávila",
+                "Al sur de la pista 10/28 de SVMI se eleva el Macizo del Ávila (Pico Naiguatá 9072 ft MSL). Toda vectorización de escape STCA+ hacia el sector sur debe garantizar MVA mínima de 10500 ft MSL o desvío hacia el Mar Caribe (sector norte).",
+                &["svmi", "maiquetia", "mva", "avila", "terreno", "escape", "vector"],
+            ),
         ];
         Self { chunks }
     }
@@ -168,22 +168,26 @@ impl RagCopilot {
             return Err(RagError::EmptyQuery);
         }
         let citations = self.kb.retrieve(query, top_k);
-        info!(query_len = query.len(), hits = citations.len(), "RAG RAV retrieval executed");
+        info!(hits = citations.len(), "RAG RAV retrieval");
 
         let context_block = if citations.is_empty() {
             "Sin fragmentos RAV coincidentes; responder con precaución operacional.".to_string()
         } else {
             citations
                 .iter()
-                .map(|c| format!("[{} | {} | p.{}] {}", c.doc_id, c.section, c.page, c.snippet))
+                .map(|c| {
+                    let (id, sec, pg, snip) = (&c.doc_id, &c.section, c.page, &c.snippet);
+                    format!("[{id} | {sec} | p.{pg}] {snip}")
+                })
                 .collect::<Vec<_>>()
                 .join("\n")
         };
 
+        let sys_prompt = "Eres Copiloto Normativo RAV/OACI para aviación venezolana. Responde únicamente con base en las citas proporcionadas.";
         let response = self
             .ai
             .complete(AiCompletionRequest {
-                system_prompt: "Eres Copiloto Normativo RAV/OACI para aviación venezolana. Responde únicamente con base en las citas verificables proporcionadas.".to_string(),
+                system_prompt: sys_prompt.to_string(),
                 user_prompt: format!("Consulta: {query}\n\nFuentes:\n{context_block}"),
                 max_tokens: 280,
             })
@@ -206,6 +210,24 @@ impl RagCopilot {
             citations,
             provider_mode: response.mode,
         })
+    }
+}
+
+fn make_chunk(
+    doc_id: &str,
+    section: &str,
+    page: u32,
+    title: &str,
+    content: &str,
+    keywords: &[&str],
+) -> RegulationChunk {
+    RegulationChunk {
+        doc_id: doc_id.to_string(),
+        section: section.to_string(),
+        page,
+        title: title.to_string(),
+        content: content.to_string(),
+        keywords: keywords.iter().map(|s| (*s).to_string()).collect(),
     }
 }
 
